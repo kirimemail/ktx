@@ -93,6 +93,10 @@ func run(args []string) error {
 		return cmd.SuppressionsCmd(client, *domain, subArgs)
 	case "webhooks":
 		return cmd.WebhooksCmd(client, *domain, subArgs)
+	case "api-keys":
+		return cmd.APIKeysCmd(client, *domain, subArgs)
+	case "api-tokens":
+		return cmd.APITokensCmd(client, subArgs)
 	case "quota":
 		return cmd.QuotaCmd(client)
 	case "config":
@@ -145,13 +149,15 @@ Usage:
   ktx [command] [flags]
 
 Commands:
-  domains      Manage domains (list, create, get, delete, verify, setup-auth-domain, verify-auth-domain, delete-auth-domain, setup-tracklink, verify-tracklink, delete-tracklink)
+  domains      Manage domains (list, create, get, delete, verify, setup-auth-domain, verify-auth-domain, delete-auth-domain, setup-tracklink, verify-tracklink, delete-tracklink, ed25519-status, generate-ed25519, regenerate-dkim, regenerate-verification-code)
   credentials  Manage SMTP credentials (list, create, get, delete, reset-password)
   send         Send an email
   validate     Validate email addresses (email, batch)
   logs         Retrieve email logs
   suppressions Manage suppressions (list, create-whitelist, delete)
   webhooks     Manage webhooks (list, create, get, delete, test, update)
+  api-keys     Manage the API key of a domain (get, create, update-scopes, revoke)
+  api-tokens   Manage user API tokens (list, create, update-scopes, regenerate, revoke)
   quota        Get user quota information
 
 Flags:

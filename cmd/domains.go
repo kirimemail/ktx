@@ -10,7 +10,7 @@ import (
 
 func DomainsCmd(client *smtpsdk.Client, defaultDomain string, args []string) error {
 	if len(args) < 1 {
-		return fmt.Errorf("domains command requires subcommand: list, create, get, delete, verify, setup-auth-domain, verify-auth-domain, delete-auth-domain, setup-tracklink, verify-tracklink, delete-tracklink")
+		return fmt.Errorf("domains command requires subcommand: list, create, get, delete, verify, setup-auth-domain, verify-auth-domain, delete-auth-domain, setup-tracklink, verify-tracklink, delete-tracklink, ed25519-status, generate-ed25519, regenerate-dkim, regenerate-verification-code")
 	}
 
 	subCmd := args[0]
@@ -37,6 +37,14 @@ func DomainsCmd(client *smtpsdk.Client, defaultDomain string, args []string) err
 		return domainsVerifyTracklink(client, args[1:])
 	case "delete-tracklink":
 		return domainsDeleteTracklink(client, args[1:])
+	case "ed25519-status":
+		return domainsEd25519Status(client, args[1:])
+	case "generate-ed25519":
+		return domainsGenerateEd25519(client, args[1:])
+	case "regenerate-dkim":
+		return domainsRegenerateDKIM(client, args[1:])
+	case "regenerate-verification-code":
+		return domainsRegenerateVerificationCode(client, args[1:])
 	default:
 		return fmt.Errorf("unknown domains subcommand: %s", subCmd)
 	}
@@ -115,8 +123,8 @@ func domainsVerify(client *smtpsdk.Client, args []string) error {
 		return err
 	}
 
-	fmt.Printf("DKIM: %v\nSPF: %v\nMX: %v\n",
-		result.Records.DKIM, result.Records.SPF, result.Records.MX)
+	fmt.Printf("Ownership: %v\nDKIM: %v\nSPF: %v\nMX: %v\nA: %v\nDMARC: %v\n",
+		result.Records.Ownership, result.Records.DKIM, result.Records.SPF, result.Records.MX, result.Records.A, result.Records.Dmarc)
 	return nil
 }
 
@@ -222,5 +230,85 @@ func domainsDeleteTracklink(client *smtpsdk.Client, args []string) error {
 	}
 
 	fmt.Printf("Tracklink deleted: %s\n", domain)
+	return nil
+}
+
+func domainsEd25519Status(client *smtpsdk.Client, args []string) error {
+	if len(args) < 1 {
+		return fmt.Errorf("usage: ktx domains ed25519-status <domain>")
+	}
+	domain := args[0]
+
+	result, err := client.Domains().GetEd25519Status(domain)
+	if err != nil {
+		return err
+	}
+
+	selector, record := "-", "-"
+	if result.Data.Selector != nil {
+		selector = *result.Data.Selector
+	}
+	if result.Data.Record != nil {
+		record = *result.Data.Record
+	}
+	fmt.Printf("Configured: %v\nSelector: %s\nRecord: %s\n",
+		result.Data.Configured, selector, record)
+	return nil
+}
+
+func domainsGenerateEd25519(client *smtpsdk.Client, args []string) error {
+	if len(args) < 1 {
+		return fmt.Errorf("usage: ktx domains generate-ed25519 <domain>")
+	}
+	domain := args[0]
+
+	result, err := client.Domains().GenerateEd25519Keys(domain)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("Ed25519 key generated:\n  Selector: %s\n  Record: %s\n",
+		result.Data.Selector, result.Data.Record)
+	return nil
+}
+
+func domainsRegenerateDKIM(client *smtpsdk.Client, args []string) error {
+	if len(args) < 1 {
+		return fmt.Errorf("usage: ktx domains regenerate-dkim <domain> [key_length]")
+	}
+	domain := args[0]
+
+	req := smtpsdk.RSAKeyRegenerateRequest{}
+	if len(args) > 1 {
+		var keyLength int
+		if _, err := fmt.Sscanf(args[1], "%d", &keyLength); err != nil {
+			return fmt.Errorf("invalid key length: %s", args[1])
+		}
+		req.DKIMKeyLength = &keyLength
+	}
+
+	result, err := client.Domains().RegenerateDKIMKey(domain, req)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("Domain: %s\nSelector: %s\nDNS record: %s\nKey length: %d\n",
+		result.Data.Domain, result.Data.Selector, result.Data.DNSRecord, result.Data.KeyLength)
+	return nil
+}
+
+func domainsRegenerateVerificationCode(client *smtpsdk.Client, args []string) error {
+	if len(args) < 1 {
+		return fmt.Errorf("usage: ktx domains regenerate-verification-code <domain>")
+	}
+	domain := args[0]
+
+	result, err := client.Domains().RegenerateVerificationCode(domain)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("Domain: %s\nVerification code: %s\n",
+		result.Data.Domain, result.Data.VerificationCode)
 	return nil
 }

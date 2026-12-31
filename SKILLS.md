@@ -53,6 +53,10 @@ Commands that operate on a domain (`credentials`, `logs`, `suppressions`, `webho
 | `setup-tracklink` | `<domain> [tracking_domain]` | Set up tracking link domain (defaults to same domain) |
 | `verify-tracklink` | `<domain>` | Verify tracking link CNAME |
 | `delete-tracklink` | `<domain>` | Delete tracking link |
+| `ed25519-status` | `<domain>` | Read ed25519 DKIM status and TXT record |
+| `generate-ed25519` | `<domain>` | Generate/return ed25519 DKIM keypair |
+| `regenerate-dkim` | `<domain> [key_length]` | Rotate RSA DKIM key |
+| `regenerate-verification-code` | `<domain>` | Rotate ownership verification code |
 
 ### Examples
 
@@ -91,9 +95,12 @@ Verified: true
 ### Output format (verify)
 
 ```
+Ownership: true
 DKIM: true
 SPF: true
 MX: true
+A: true
+DMARC: true
 ```
 
 ### Error messages
@@ -496,6 +503,50 @@ Webhook updated: abc-123-def
 
 ---
 
+## API Keys (domain-scoped)
+
+### Commands
+
+| Subcommand | Positional args | Description |
+| --- | --- | --- |
+| `get` | `<domain>` | Read key status (prefix, scopes, available scopes) |
+| `create` | `<domain> [scopes]` | Generate key; prints secret once |
+| `update-scopes` | `<domain> [scopes]` | Replace scopes; omit to restore unrestricted, `""` to deny all |
+| `revoke` | `<domain>` | Revoke the domain API key |
+
+> **IMPORTANT for agent**: `create` prints the secret only once. Capture and relay it immediately.
+
+```bash
+ktx api-keys get example.com
+ktx api-keys create example.com logs:read,messages:write
+ktx api-keys update-scopes example.com logs:read
+ktx api-keys revoke example.com
+```
+
+## API Tokens (user-scoped)
+
+### Commands
+
+| Subcommand | Positional args | Description |
+| --- | --- | --- |
+| `list` | *(none)* | List user API tokens (secrets never shown) |
+| `create` | `<name> [-scopes s1,s2] [-domains d1,d2] [-expires-at RFC3339]` | Create token; prints secret once |
+| `update-scopes` | `<id> [-scopes s1,s2] [-domains d1,d2]` | Replace scopes and/or domain allowlist |
+| `regenerate` | `<id>` | Rotate secret, keeping name/scopes/domains/expiry |
+| `revoke` | `<id>` | Revoke token |
+
+> **IMPORTANT for agent**: `create` and `regenerate` print the secret only once. Capture and relay it immediately.
+
+```bash
+ktx api-tokens list
+ktx api-tokens create "CI deploy key" -scopes logs:read -domains example.com -expires-at 2027-01-01T00:00:00Z
+ktx api-tokens update-scopes 12 -scopes logs:read,messages:write
+ktx api-tokens regenerate 12
+ktx api-tokens revoke 12
+```
+
+Omitted `-scopes` means unrestricted; `-scopes ""` denies every scoped endpoint. Omitted `-domains` leaves the allowlist unchanged.
+
 ## Quota
 
 ### Usage
@@ -634,6 +685,8 @@ Not all commands handle the domain the same way. Watch out for:
 | `logs` | `-domain` is a **flag**, not positional |
 | `suppressions` | **Always** takes `<domain>` as first positional arg after subcommand |
 | `webhooks` | **Always** takes `<domain>` as first positional arg after subcommand |
+| `api-keys` | `<domain>` is positional (falls back to config/env domain) |
+| `api-tokens` | No domain needed |
 | `quota` | No domain needed |
 
 ## Output Parsing for Agents

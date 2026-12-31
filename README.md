@@ -74,6 +74,14 @@ ktx domains delete example.com
 
 # Verify DNS records
 ktx domains verify example.com
+
+# ed25519 DKIM
+ktx domains ed25519-status example.com
+ktx domains generate-ed25519 example.com
+
+# Rotate RSA DKIM key or ownership verification code
+ktx domains regenerate-dkim example.com [key_length]
+ktx domains regenerate-verification-code example.com
 ```
 
 ### Credentials
@@ -186,6 +194,29 @@ ktx webhooks delete -domain example.com <guid>
 ktx webhooks test https://example.com/webhook delivered
 ktx webhooks test -domain example.com https://example.com/webhook delivered
 ```
+
+### API Keys (domain-scoped)
+
+```bash
+ktx api-keys get <domain>
+ktx api-keys create <domain> [comma,separated,scopes]
+ktx api-keys update-scopes <domain> [comma,separated,scopes]
+ktx api-keys revoke <domain>
+```
+
+Omit scopes for unrestricted access; pass `""` to deny every scoped endpoint. The secret is printed only on `create`.
+
+### API Tokens (user-scoped)
+
+```bash
+ktx api-tokens list
+ktx api-tokens create <name> [-scopes s1,s2] [-domains d1,d2] [-expires-at RFC3339]
+ktx api-tokens update-scopes <id> [-scopes s1,s2] [-domains d1,d2]
+ktx api-tokens regenerate <id>
+ktx api-tokens revoke <id>
+```
+
+The secret is printed only on `create` and `regenerate`.
 
 ### Quota
 
